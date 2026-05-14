@@ -1,0 +1,2583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MathVision AI — Interactive Mathematical Visualization Engine</title>
+<style>
+/* ============================================================
+   IMPORTS & ROOT VARIABLES
+   ============================================================ */
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Rajdhani:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500;600&display=swap');
+
+:root {
+  --bg-deep: #020408;
+  --bg-panel: rgba(5, 15, 30, 0.85);
+  --bg-glass: rgba(10, 25, 50, 0.6);
+  --cyan: #00f5ff;
+  --cyan-dim: rgba(0, 245, 255, 0.15);
+  --cyan-glow: rgba(0, 245, 255, 0.4);
+  --blue: #0066ff;
+  --blue-bright: #2288ff;
+  --purple: #8833ff;
+  --purple-bright: #aa55ff;
+  --pink: #ff2288;
+  --pink-dim: rgba(255, 34, 136, 0.2);
+  --gold: #ffcc00;
+  --green: #00ff88;
+  --text-bright: #e8f4ff;
+  --text-mid: #7799bb;
+  --text-dim: #334455;
+  --border: rgba(0, 245, 255, 0.2);
+  --border-bright: rgba(0, 245, 255, 0.6);
+  --shadow-cyan: 0 0 20px rgba(0, 245, 255, 0.3), 0 0 60px rgba(0, 245, 255, 0.1);
+  --shadow-purple: 0 0 20px rgba(136, 51, 255, 0.4);
+  --radius: 12px;
+  --radius-sm: 8px;
+}
+
+.light-mode {
+  --bg-deep: #f0f4f8;
+  --bg-panel: rgba(255, 255, 255, 0.92);
+  --bg-glass: rgba(220, 235, 255, 0.7);
+  --text-bright: #0a1628;
+  --text-mid: #334466;
+  --text-dim: #889aaa;
+  --border: rgba(0, 100, 200, 0.2);
+  --border-bright: rgba(0, 100, 200, 0.5);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+  width: 100%; height: 100%;
+  overflow-x: hidden;
+  background: var(--bg-deep);
+  color: var(--text-bright);
+  font-family: 'Rajdhani', sans-serif;
+  scroll-behavior: smooth;
+}
+
+/* ============================================================
+   ANIMATED BACKGROUND
+   ============================================================ */
+#bg-canvas {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* ============================================================
+   LAYOUT
+   ============================================================ */
+#app {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ============================================================
+   HEADER
+   ============================================================ */
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 28px;
+  background: rgba(2, 8, 18, 0.8);
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(20px);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.logo-icon {
+  width: 40px; height: 40px;
+  border: 2px solid var(--cyan);
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Orbitron', monospace;
+  font-size: 16px;
+  color: var(--cyan);
+  box-shadow: var(--shadow-cyan);
+  background: var(--cyan-dim);
+  animation: pulse-border 3s ease-in-out infinite;
+}
+
+@keyframes pulse-border {
+  0%, 100% { box-shadow: var(--shadow-cyan); }
+  50% { box-shadow: 0 0 30px rgba(0,245,255,0.6), 0 0 80px rgba(0,245,255,0.2); }
+}
+
+.logo-text {
+  font-family: 'Orbitron', monospace;
+  font-size: 18px;
+  font-weight: 700;
+  background: linear-gradient(135deg, var(--cyan), var(--blue-bright), var(--purple-bright));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  letter-spacing: 1px;
+}
+
+.logo-sub {
+  font-size: 11px;
+  color: var(--text-mid);
+  font-family: 'JetBrains Mono', monospace;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin-top: 2px;
+}
+
+.header-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.btn-icon {
+  width: 36px; height: 36px;
+  border: 1px solid var(--border);
+  background: var(--bg-glass);
+  border-radius: var(--radius-sm);
+  color: var(--text-mid);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px;
+  transition: all 0.2s ease;
+  backdrop-filter: blur(10px);
+}
+
+.btn-icon:hover {
+  border-color: var(--cyan);
+  color: var(--cyan);
+  box-shadow: 0 0 12px var(--cyan-glow);
+}
+
+/* ============================================================
+   MAIN LAYOUT
+   ============================================================ */
+.main-layout {
+  display: grid;
+  grid-template-columns: 320px 1fr 280px;
+  gap: 0;
+  flex: 1;
+  min-height: calc(100vh - 65px);
+}
+
+/* ============================================================
+   GLASS PANEL BASE
+   ============================================================ */
+.glass-panel {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(20px);
+  border-radius: var(--radius);
+}
+
+/* ============================================================
+   LEFT SIDEBAR
+   ============================================================ */
+.sidebar-left {
+  background: rgba(2, 8, 18, 0.9);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.sidebar-left::-webkit-scrollbar { width: 4px; }
+.sidebar-left::-webkit-scrollbar-track { background: transparent; }
+.sidebar-left::-webkit-scrollbar-thumb { background: var(--cyan-dim); border-radius: 4px; }
+
+.panel-header {
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid var(--border);
+  font-family: 'Orbitron', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--cyan);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.panel-header::before {
+  content: '';
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--cyan);
+  box-shadow: 0 0 8px var(--cyan);
+  animation: blink 2s ease-in-out infinite;
+}
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+/* ============================================================
+   EQUATION INPUT
+   ============================================================ */
+.equation-section {
+  padding: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.eq-input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.eq-input {
+  flex: 1;
+  background: rgba(0, 245, 255, 0.04);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  color: var(--cyan);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 14px;
+  outline: none;
+  transition: all 0.25s;
+  caret-color: var(--cyan);
+}
+
+.eq-input:focus {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 2px var(--cyan-dim), var(--shadow-cyan);
+  background: rgba(0, 245, 255, 0.07);
+}
+
+.eq-input::placeholder { color: var(--text-dim); }
+
+.color-dot {
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  border: 2px solid rgba(255,255,255,0.3);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.2s;
+}
+.color-dot:hover { transform: scale(1.2); }
+
+.btn-add-eq {
+  width: 100%;
+  padding: 9px;
+  background: linear-gradient(135deg, rgba(0,245,255,0.15), rgba(0,102,255,0.15));
+  border: 1px solid var(--cyan);
+  border-radius: var(--radius-sm);
+  color: var(--cyan);
+  font-family: 'Orbitron', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.btn-add-eq:hover {
+  background: linear-gradient(135deg, rgba(0,245,255,0.25), rgba(0,102,255,0.25));
+  box-shadow: var(--shadow-cyan);
+  transform: translateY(-1px);
+}
+
+/* Equation list */
+.eq-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.eq-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: rgba(0,245,255,0.03);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.eq-item:hover {
+  border-color: var(--cyan-glow);
+  background: rgba(0,245,255,0.08);
+}
+
+.eq-item.active {
+  border-color: var(--cyan);
+  background: rgba(0,245,255,0.1);
+}
+
+.eq-item-color {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.eq-item-text {
+  flex: 1;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  color: var(--text-bright);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.eq-item-del {
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 14px;
+  padding: 2px;
+  transition: color 0.2s;
+}
+.eq-item-del:hover { color: var(--pink); }
+
+/* ============================================================
+   QUICK EXAMPLES
+   ============================================================ */
+.quick-section {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.section-label {
+  font-family: 'Orbitron', monospace;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-mid);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+
+.quick-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.quick-btn {
+  padding: 7px 8px;
+  background: rgba(136,51,255,0.08);
+  border: 1px solid rgba(136,51,255,0.25);
+  border-radius: 6px;
+  color: var(--purple-bright);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-align: left;
+}
+
+.quick-btn:hover {
+  background: rgba(136,51,255,0.18);
+  border-color: var(--purple-bright);
+  box-shadow: 0 0 10px rgba(136,51,255,0.3);
+  transform: translateY(-1px);
+}
+
+/* ============================================================
+   PARAMETER SLIDERS
+   ============================================================ */
+.params-section {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.slider-group {
+  margin-bottom: 12px;
+}
+
+.slider-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+}
+
+.slider-name { color: var(--cyan); font-weight: 500; }
+.slider-val { color: var(--gold); font-weight: 600; }
+
+input[type=range] {
+  width: 100%;
+  -webkit-appearance: none;
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(to right, var(--cyan) 0%, var(--cyan) 50%, rgba(0,245,255,0.15) 50%);
+  outline: none;
+  cursor: pointer;
+}
+
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: var(--cyan);
+  box-shadow: 0 0 8px var(--cyan);
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+
+input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.3); }
+
+/* ============================================================
+   DERIVATIVE / INTEGRAL SECTIONS
+   ============================================================ */
+.feature-section {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.feature-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.feature-title {
+  font-family: 'Orbitron', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-bright);
+  letter-spacing: 1px;
+}
+
+/* Toggle switch */
+.toggle-switch {
+  position: relative;
+  width: 44px; height: 22px;
+}
+
+.toggle-switch input { display: none; }
+
+.toggle-track {
+  position: absolute; inset: 0;
+  background: rgba(255,255,255,0.1);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.toggle-track::after {
+  content: '';
+  position: absolute;
+  left: 3px; top: 2px;
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  background: var(--text-dim);
+  transition: all 0.3s;
+}
+
+.toggle-switch input:checked + .toggle-track {
+  background: rgba(0,245,255,0.2);
+  border-color: var(--cyan);
+  box-shadow: 0 0 10px var(--cyan-glow);
+}
+
+.toggle-switch input:checked + .toggle-track::after {
+  transform: translateX(22px);
+  background: var(--cyan);
+  box-shadow: 0 0 6px var(--cyan);
+}
+
+/* Derivative controls */
+.deriv-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.btn-sm {
+  padding: 6px 14px;
+  background: rgba(0,245,255,0.08);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-bright);
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-sm:hover {
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+
+.btn-sm.active {
+  background: rgba(0,245,255,0.2);
+  border-color: var(--cyan);
+  color: var(--cyan);
+  box-shadow: 0 0 10px var(--cyan-glow);
+}
+
+.stat-badge {
+  padding: 4px 10px;
+  background: rgba(255,204,0,0.1);
+  border: 1px solid rgba(255,204,0,0.3);
+  border-radius: 4px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--gold);
+}
+
+/* Riemann controls */
+.riemann-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+}
+
+.riemann-type-btns {
+  display: flex;
+  gap: 5px;
+}
+
+/* ============================================================
+   CANVAS AREA (CENTER)
+   ============================================================ */
+.canvas-area {
+  display: flex;
+  flex-direction: column;
+  background: rgba(2,8,18,0.5);
+  position: relative;
+  overflow: hidden;
+}
+
+.canvas-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  background: rgba(2,8,18,0.7);
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.toolbar-group {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.toolbar-divider {
+  width: 1px; height: 24px;
+  background: var(--border);
+}
+
+.btn-toolbar {
+  padding: 6px 12px;
+  background: rgba(255,255,255,0.05);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-mid);
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.btn-toolbar:hover {
+  border-color: var(--cyan);
+  color: var(--cyan);
+  background: var(--cyan-dim);
+}
+
+.btn-toolbar.active {
+  background: var(--cyan-dim);
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+
+.zoom-display {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  color: var(--text-mid);
+  padding: 6px 10px;
+  background: rgba(0,0,0,0.3);
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  min-width: 60px;
+  text-align: center;
+}
+
+#graph-canvas {
+  display: block;
+  width: 100%;
+  flex: 1;
+  cursor: crosshair;
+}
+
+/* Canvas overlay info */
+.canvas-overlay {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.overlay-badge {
+  padding: 6px 14px;
+  background: rgba(2,8,18,0.85);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--text-mid);
+  backdrop-filter: blur(10px);
+}
+
+.overlay-badge span { color: var(--cyan); }
+
+/* ============================================================
+   RIGHT SIDEBAR
+   ============================================================ */
+.sidebar-right {
+  background: rgba(2, 8, 18, 0.9);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.sidebar-right::-webkit-scrollbar { width: 4px; }
+.sidebar-right::-webkit-scrollbar-thumb { background: var(--purple); opacity: 0.3; border-radius: 4px; }
+
+/* ============================================================
+   AI EDUCATION PANEL
+   ============================================================ */
+.ai-panel {
+  padding: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ai-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.ai-icon {
+  width: 32px; height: 32px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, var(--purple), var(--pink));
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px;
+  box-shadow: 0 0 15px rgba(136,51,255,0.4);
+  flex-shrink: 0;
+}
+
+.ai-title {
+  font-family: 'Orbitron', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--purple-bright);
+  letter-spacing: 1px;
+}
+
+.ai-subtitle {
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-top: 1px;
+}
+
+.ai-content {
+  background: rgba(136,51,255,0.06);
+  border: 1px solid rgba(136,51,255,0.2);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+}
+
+.ai-property {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(136,51,255,0.15);
+}
+
+.ai-property:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+
+.ai-prop-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: var(--purple-bright);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.ai-prop-value {
+  font-size: 13px;
+  color: var(--text-bright);
+  line-height: 1.5;
+}
+
+/* ============================================================
+   EQUATION HISTORY
+   ============================================================ */
+.history-panel {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.history-list::-webkit-scrollbar { width: 3px; }
+.history-list::-webkit-scrollbar-thumb { background: rgba(0,245,255,0.2); border-radius: 3px; }
+
+.history-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  background: rgba(0,245,255,0.03);
+  border: 1px solid rgba(0,245,255,0.08);
+  border-radius: 5px;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--text-mid);
+}
+
+.history-item:hover {
+  background: rgba(0,245,255,0.08);
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+
+.history-item-time {
+  font-size: 10px;
+  color: var(--text-dim);
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+/* ============================================================
+   STATS PANEL
+   ============================================================ */
+.stats-panel {
+  padding: 14px 16px;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.stat-card {
+  background: rgba(0,245,255,0.04);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px;
+  text-align: center;
+}
+
+.stat-card-val {
+  font-family: 'Orbitron', monospace;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--cyan);
+}
+
+.stat-card-label {
+  font-size: 10px;
+  color: var(--text-dim);
+  margin-top: 2px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+/* ============================================================
+   COORDINATE DISPLAY
+   ============================================================ */
+.coord-display {
+  position: absolute;
+  top: 60px;
+  right: 16px;
+  background: rgba(2,8,18,0.85);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  color: var(--cyan);
+  backdrop-filter: blur(10px);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+  z-index: 10;
+}
+
+.coord-display.visible { opacity: 1; }
+
+/* ============================================================
+   LOADING / TOAST
+   ============================================================ */
+.toast {
+  position: fixed;
+  bottom: 30px;
+  right: 30px;
+  padding: 12px 20px;
+  background: rgba(0,245,255,0.12);
+  border: 1px solid var(--cyan);
+  border-radius: var(--radius-sm);
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--cyan);
+  box-shadow: var(--shadow-cyan);
+  backdrop-filter: blur(15px);
+  z-index: 9999;
+  transform: translateX(120%);
+  transition: transform 0.4s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.toast.show { transform: translateX(0); }
+
+/* ============================================================
+   FULLSCREEN
+   ============================================================ */
+.fullscreen-mode .sidebar-left,
+.fullscreen-mode .sidebar-right,
+.fullscreen-mode header,
+.fullscreen-mode .canvas-toolbar {
+  display: none;
+}
+
+.fullscreen-mode .main-layout {
+  grid-template-columns: 1fr;
+}
+
+/* ============================================================
+   RESPONSIVE
+   ============================================================ */
+@media (max-width: 1100px) {
+  .main-layout {
+    grid-template-columns: 280px 1fr;
+  }
+  .sidebar-right { display: none; }
+}
+
+@media (max-width: 720px) {
+  .main-layout {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+  .sidebar-left {
+    display: none;
+  }
+  header { padding: 10px 16px; }
+  .logo-text { font-size: 14px; }
+}
+
+/* ============================================================
+   SCROLL ANIMATIONS
+   ============================================================ */
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.fade-in { animation: fadeInUp 0.6s ease forwards; }
+
+/* ============================================================
+   NEON BORDERS
+   ============================================================ */
+.neon-border-cyan {
+  position: relative;
+  overflow: hidden;
+}
+
+.neon-border-cyan::before {
+  content: '';
+  position: absolute;
+  top: 0; left: -100%;
+  width: 100%; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+  animation: scan-line 4s linear infinite;
+}
+
+@keyframes scan-line {
+  0% { left: -100%; }
+  100% { left: 100%; }
+}
+
+/* ============================================================
+   MOBILE BOTTOM NAV
+   ============================================================ */
+.mobile-nav {
+  display: none;
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  background: rgba(2,8,18,0.95);
+  border-top: 1px solid var(--border);
+  padding: 8px 20px;
+  gap: 10px;
+  z-index: 200;
+  backdrop-filter: blur(20px);
+}
+
+@media (max-width: 720px) {
+  .mobile-nav { display: flex; }
+  body { padding-bottom: 70px; }
+}
+
+.mobile-nav-btn {
+  flex: 1;
+  padding: 8px;
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  font-size: 10px;
+  font-family: 'Orbitron', monospace;
+  letter-spacing: 1px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  transition: color 0.2s;
+}
+
+.mobile-nav-btn.active { color: var(--cyan); }
+.mobile-nav-btn .nav-icon { font-size: 20px; }
+
+/* ============================================================
+   COLOR PICKER POPUP
+   ============================================================ */
+.color-picker-popup {
+  position: absolute;
+  z-index: 300;
+  background: rgba(2,8,18,0.97);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px;
+  display: none;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 150px;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+  backdrop-filter: blur(15px);
+}
+
+.color-picker-popup.open { display: flex; }
+
+.cp-swatch {
+  width: 26px; height: 26px;
+  border-radius: 50%;
+  cursor: pointer;
+  border: 2px solid transparent;
+  transition: transform 0.2s, border-color 0.2s;
+}
+
+.cp-swatch:hover { transform: scale(1.2); border-color: white; }
+</style>
+</head>
+<body>
+
+<!-- Animated background canvas -->
+<canvas id="bg-canvas"></canvas>
+
+<!-- Color picker popup -->
+<div class="color-picker-popup" id="color-picker">
+  <!-- swatches inserted by JS -->
+</div>
+
+<!-- Toast notification -->
+<div class="toast" id="toast"></div>
+
+<div id="app">
+  <!-- ======================================================
+       HEADER
+       ====================================================== -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">∫</div>
+      <div>
+        <div class="logo-text">MathVision AI</div>
+        <div class="logo-sub">Visualization Engine v2.0</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="btn-icon" id="btn-screenshot" title="Screenshot">📷</button>
+      <button class="btn-icon" id="btn-fullscreen" title="Fullscreen">⛶</button>
+      <button class="btn-icon" id="btn-theme" title="Toggle Theme">☀️</button>
+      <button class="btn-icon" id="btn-reset-cam" title="Reset Camera">⌖</button>
+    </div>
+  </header>
+
+  <!-- ======================================================
+       MAIN LAYOUT
+       ====================================================== -->
+  <div class="main-layout" id="main-layout">
+
+    <!-- ====================================================
+         LEFT SIDEBAR
+         ==================================================== -->
+    <aside class="sidebar-left" id="sidebar-left">
+
+      <!-- Panel header -->
+      <div class="panel-header">Equation Builder</div>
+
+      <!-- Equation input -->
+      <div class="equation-section">
+        <div class="eq-input-wrapper">
+          <input type="text" class="eq-input" id="eq-input" placeholder="y = sin(x)" />
+          <div class="color-dot" id="active-color-dot" style="background:#00f5ff" title="Color"></div>
+        </div>
+        <button class="btn-add-eq" id="btn-add-eq">
+          <span>+</span> PLOT EQUATION
+        </button>
+
+        <!-- Equation list -->
+        <ul class="eq-list" id="eq-list"></ul>
+      </div>
+
+      <!-- Quick examples -->
+      <div class="quick-section">
+        <div class="section-label">Quick Examples</div>
+        <div class="quick-grid" id="quick-grid">
+          <!-- inserted by JS -->
+        </div>
+      </div>
+
+      <!-- Parameters -->
+      <div class="params-section" id="params-section">
+        <div class="section-label">Parameters</div>
+        <div class="slider-group">
+          <div class="slider-label">
+            <span class="slider-name">a</span>
+            <span class="slider-val" id="val-a">1.00</span>
+          </div>
+          <input type="range" id="slider-a" min="-5" max="5" step="0.1" value="1">
+        </div>
+        <div class="slider-group">
+          <div class="slider-label">
+            <span class="slider-name">b</span>
+            <span class="slider-val" id="val-b">1.00</span>
+          </div>
+          <input type="range" id="slider-b" min="-5" max="5" step="0.1" value="1">
+        </div>
+        <div class="slider-group">
+          <div class="slider-label">
+            <span class="slider-name">c</span>
+            <span class="slider-val" id="val-c">0.00</span>
+          </div>
+          <input type="range" id="slider-c" min="-5" max="5" step="0.1" value="0">
+        </div>
+      </div>
+
+      <!-- Derivative Explorer -->
+      <div class="feature-section">
+        <div class="feature-toggle">
+          <div class="feature-title">📐 DERIVATIVE EXPLORER</div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="toggle-deriv">
+            <div class="toggle-track"></div>
+          </label>
+        </div>
+        <div class="deriv-controls" id="deriv-controls">
+          <button class="btn-sm" id="btn-deriv-play">▶ Play</button>
+          <div class="slider-group" style="flex:1">
+            <div class="slider-label">
+              <span class="slider-name">Speed</span>
+              <span class="slider-val" id="val-deriv-speed">1.0×</span>
+            </div>
+            <input type="range" id="slider-deriv-speed" min="0.1" max="5" step="0.1" value="1">
+          </div>
+          <div class="stat-badge" id="deriv-val-badge">f'(x) = —</div>
+        </div>
+      </div>
+
+      <!-- Integration Explorer -->
+      <div class="feature-section">
+        <div class="feature-toggle">
+          <div class="feature-title">∫ INTEGRATION EXPLORER</div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="toggle-integ">
+            <div class="toggle-track"></div>
+          </label>
+        </div>
+        <div id="integ-controls">
+          <div class="slider-group">
+            <div class="slider-label">
+              <span class="slider-name">Rectangles (n)</span>
+              <span class="slider-val" id="val-n">20</span>
+            </div>
+            <input type="range" id="slider-n" min="2" max="200" step="1" value="20">
+          </div>
+          <div class="riemann-info">
+            <div class="riemann-type-btns">
+              <button class="btn-sm active" data-method="left" id="riemann-left">Left</button>
+              <button class="btn-sm" data-method="mid" id="riemann-mid">Mid</button>
+              <button class="btn-sm" data-method="trap" id="riemann-trap">Trap</button>
+            </div>
+            <div class="stat-badge" id="integ-val-badge">∫ = —</div>
+          </div>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- ====================================================
+         CENTER — CANVAS
+         ==================================================== -->
+    <section class="canvas-area" id="canvas-area">
+      <div class="canvas-toolbar">
+        <div class="toolbar-group">
+          <button class="btn-toolbar" id="btn-zoom-in">＋ Zoom In</button>
+          <button class="btn-toolbar" id="btn-zoom-out">－ Zoom Out</button>
+          <div class="zoom-display" id="zoom-display">100%</div>
+        </div>
+        <div class="toolbar-divider"></div>
+        <div class="toolbar-group">
+          <button class="btn-toolbar active" id="btn-grid-toggle">⊞ Grid</button>
+          <button class="btn-toolbar active" id="btn-axes-toggle">✕ Axes</button>
+          <button class="btn-toolbar" id="btn-labels-toggle">𝑥 Labels</button>
+        </div>
+        <div class="toolbar-divider"></div>
+        <div class="toolbar-group">
+          <button class="btn-toolbar" id="btn-animate-toggle">▶ Animate</button>
+          <button class="btn-toolbar" id="btn-reset">↺ Reset</button>
+        </div>
+      </div>
+
+      <canvas id="graph-canvas"></canvas>
+
+      <!-- Coordinate display -->
+      <div class="coord-display" id="coord-display">
+        x: 0.000 | y: 0.000
+      </div>
+
+      <!-- Bottom overlay -->
+      <div class="canvas-overlay">
+        <div class="overlay-badge" id="badge-equations">Equations: <span id="count-eq">0</span></div>
+        <div class="overlay-badge" id="badge-fps">FPS: <span id="count-fps">60</span></div>
+        <div class="overlay-badge">Zoom: <span id="badge-zoom">1.0×</span></div>
+      </div>
+    </section>
+
+    <!-- ====================================================
+         RIGHT SIDEBAR
+         ==================================================== -->
+    <aside class="sidebar-right" id="sidebar-right">
+
+      <div class="panel-header">AI Analysis</div>
+
+      <!-- AI Education Panel -->
+      <div class="ai-panel">
+        <div class="ai-header">
+          <div class="ai-icon">🤖</div>
+          <div>
+            <div class="ai-title">FUNCTION ANALYZER</div>
+            <div class="ai-subtitle">Intelligent math insights</div>
+          </div>
+        </div>
+        <div class="ai-content" id="ai-content">
+          <div class="ai-property">
+            <div class="ai-prop-label">Function Type</div>
+            <div class="ai-prop-value" id="ai-type">—</div>
+          </div>
+          <div class="ai-property">
+            <div class="ai-prop-label">Domain</div>
+            <div class="ai-prop-value" id="ai-domain">—</div>
+          </div>
+          <div class="ai-property">
+            <div class="ai-prop-label">Range</div>
+            <div class="ai-prop-value" id="ai-range">—</div>
+          </div>
+          <div class="ai-property">
+            <div class="ai-prop-label">Symmetry</div>
+            <div class="ai-prop-value" id="ai-symmetry">—</div>
+          </div>
+          <div class="ai-property">
+            <div class="ai-prop-label">Key Properties</div>
+            <div class="ai-prop-value" id="ai-props">—</div>
+          </div>
+          <div class="ai-property">
+            <div class="ai-prop-label">Behavior</div>
+            <div class="ai-prop-value" id="ai-behavior">—</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- History -->
+      <div class="history-panel">
+        <div class="section-label">Equation History</div>
+        <div class="history-list" id="history-list"></div>
+      </div>
+
+      <!-- Stats -->
+      <div class="stats-panel">
+        <div class="section-label" style="margin-bottom:10px">Graph Stats</div>
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-card-val" id="stat-points">—</div>
+            <div class="stat-card-label">Points</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-val" id="stat-fps">60</div>
+            <div class="stat-card-label">FPS</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-val" id="stat-eqs">0</div>
+            <div class="stat-card-label">Equations</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-val" id="stat-zoom">1.0×</div>
+            <div class="stat-card-label">Zoom</div>
+          </div>
+        </div>
+      </div>
+
+    </aside>
+
+  </div><!-- end .main-layout -->
+
+</div><!-- end #app -->
+
+<!-- Mobile bottom nav -->
+<nav class="mobile-nav">
+  <button class="mobile-nav-btn active" id="mnav-graph">
+    <span class="nav-icon">📈</span>Graph
+  </button>
+  <button class="mobile-nav-btn" id="mnav-eq">
+    <span class="nav-icon">🔢</span>Equation
+  </button>
+  <button class="mobile-nav-btn" id="mnav-ai">
+    <span class="nav-icon">🤖</span>AI
+  </button>
+</nav>
+
+<script>
+/* ============================================================
+   MATH VISION AI — CORE ENGINE
+   ============================================================ */
+
+/* ---- SAFE MATH PARSER ---- */
+const MathParser = (() => {
+  const CONSTANTS = { pi: Math.PI, e: Math.E, tau: Math.PI * 2 };
+
+  function tokenize(expr) {
+    const tokens = [];
+    let i = 0;
+    while (i < expr.length) {
+      if (/\s/.test(expr[i])) { i++; continue; }
+      if (/\d/.test(expr[i]) || (expr[i] === '.' && /\d/.test(expr[i+1]))) {
+        let num = '';
+        while (i < expr.length && /[\d.]/.test(expr[i])) num += expr[i++];
+        tokens.push({ type: 'NUM', val: parseFloat(num) });
+      } else if (/[a-zA-Z_]/.test(expr[i])) {
+        let word = '';
+        while (i < expr.length && /[a-zA-Z0-9_]/.test(expr[i])) word += expr[i++];
+        tokens.push({ type: 'ID', val: word });
+      } else if (expr[i] === '^') {
+        tokens.push({ type: 'POW' }); i++;
+      } else if (expr[i] === '*' && expr[i+1] === '*') {
+        tokens.push({ type: 'POW' }); i += 2;
+      } else if ('+-*/()%,'.includes(expr[i])) {
+        tokens.push({ type: 'OP', val: expr[i] }); i++;
+      } else { i++; }
+    }
+    return tokens;
+  }
+
+  // Recursive descent parser
+  function parse(tokens) {
+    let pos = 0;
+
+    function peek() { return tokens[pos]; }
+    function consume() { return tokens[pos++]; }
+
+    function parseExpr() { return parseAddSub(); }
+
+    function parseAddSub() {
+      let left = parseMulDiv();
+      while (peek() && peek().type === 'OP' && (peek().val === '+' || peek().val === '-')) {
+        const op = consume().val;
+        const right = parseMulDiv();
+        const l = left, r = right, o = op;
+        left = (scope) => o === '+' ? l(scope) + r(scope) : l(scope) - r(scope);
+      }
+      return left;
+    }
+
+    function parseMulDiv() {
+      let left = parsePow();
+      while (peek() && peek().type === 'OP' && (peek().val === '*' || peek().val === '/' || peek().val === '%')) {
+        const op = consume().val;
+        const right = parsePow();
+        const l = left, r = right, o = op;
+        left = (scope) => {
+          if (o === '*') return l(scope) * r(scope);
+          if (o === '/') { const d = r(scope); return d === 0 ? NaN : l(scope) / d; }
+          return l(scope) % r(scope);
+        };
+      }
+      return left;
+    }
+
+    function parsePow() {
+      let base = parseUnary();
+      if (peek() && peek().type === 'POW') {
+        consume();
+        const exp = parsePow();
+        const b = base, e = exp;
+        base = (scope) => Math.pow(b(scope), e(scope));
+      }
+      return base;
+    }
+
+    function parseUnary() {
+      if (peek() && peek().type === 'OP' && peek().val === '-') {
+        consume();
+        const val = parsePrimary();
+        return (scope) => -val(scope);
+      }
+      if (peek() && peek().type === 'OP' && peek().val === '+') {
+        consume();
+        return parsePrimary();
+      }
+      return parsePrimary();
+    }
+
+    const FUNCS = {
+      sin: Math.sin, cos: Math.cos, tan: Math.tan,
+      asin: Math.asin, acos: Math.acos, atan: Math.atan,
+      sinh: Math.sinh, cosh: Math.cosh, tanh: Math.tanh,
+      sqrt: Math.sqrt, cbrt: Math.cbrt,
+      abs: Math.abs, floor: Math.floor, ceil: Math.ceil, round: Math.round,
+      log: Math.log, log2: Math.log2, log10: Math.log10,
+      exp: Math.exp, sign: Math.sign,
+      min: Math.min, max: Math.max,
+      pow: Math.pow, atan2: Math.atan2,
+    };
+
+    function parsePrimary() {
+      const t = peek();
+      if (!t) return () => 0;
+
+      if (t.type === 'NUM') { consume(); const v = t.val; return () => v; }
+
+      if (t.type === 'OP' && t.val === '(') {
+        consume();
+        const inner = parseExpr();
+        if (peek() && peek().type === 'OP' && peek().val === ')') consume();
+        return inner;
+      }
+
+      if (t.type === 'ID') {
+        consume();
+        const name = t.val.toLowerCase();
+
+        // implicit multiplication: e.g., 2x, 3sin
+        if (peek() && peek().type === 'OP' && peek().val === '(') {
+          if (FUNCS[name]) {
+            consume(); // (
+            const args = [];
+            while (!(peek() && peek().type === 'OP' && peek().val === ')')) {
+              args.push(parseExpr());
+              if (peek() && peek().type === 'OP' && peek().val === ',') consume();
+            }
+            consume(); // )
+            const fn = FUNCS[name];
+            const a = args;
+            return (scope) => fn(...a.map(f => f(scope)));
+          }
+        }
+
+        if (name === 'pi') return () => Math.PI;
+        if (name === 'e') return () => Math.E;
+        if (CONSTANTS[name] !== undefined) { const v = CONSTANTS[name]; return () => v; }
+
+        return (scope) => scope[name] !== undefined ? scope[name] : 0;
+      }
+
+      return () => 0;
+    }
+
+    const fn = parseExpr();
+    return fn;
+  }
+
+  return {
+    compile(exprStr) {
+      let expr = exprStr.trim().toLowerCase();
+      // Handle y = ... form
+      if (expr.startsWith('y=') || expr.startsWith('y =') || expr.startsWith('f(x)=') || expr.startsWith('f(x) =')) {
+        expr = expr.replace(/^[fy]\s*(\([^)]*\))?\s*=\s*/, '');
+      }
+      // Implicit multiplication: 2x → 2*x, 2(x → 2*(x
+      expr = expr.replace(/(\d)([a-zA-Z(])/g, '$1*$2');
+      expr = expr.replace(/([a-zA-Z])(\d)/g, '$1*$2');
+      expr = expr.replace(/\)(\w|\()/g, ')*$1');
+      // e^x → exp(x) special case: handled naturally since ^ is POW
+      try {
+        const tokens = tokenize(expr);
+        const fn = parse(tokens);
+        return (scope) => {
+          try { const v = fn(scope); return isFinite(v) ? v : NaN; }
+          catch { return NaN; }
+        };
+      } catch { return () => NaN; }
+    }
+  };
+})();
+
+/* ============================================================
+   GRAPH STATE
+   ============================================================ */
+const COLORS = ['#00f5ff','#7c3aed','#f59e0b','#10b981','#ef4444','#f97316','#ec4899','#3b82f6','#84cc16','#a855f7'];
+
+const state = {
+  equations: [],       // { text, fn, color, visible, id }
+  nextId: 1,
+  activeEqId: null,
+  params: { a: 1, b: 1, c: 0 },
+
+  // Camera
+  originX: 0,          // center world coords
+  originY: 0,
+  scale: 60,           // pixels per unit
+  targetScale: 60,
+
+  // Features
+  showGrid: true,
+  showAxes: true,
+  showLabels: false,
+  animate: true,
+
+  // Derivative
+  derivEnabled: false,
+  derivPlaying: false,
+  derivT: 0,
+  derivSpeed: 1,
+
+  // Integration
+  integEnabled: false,
+  riemannN: 20,
+  riemannMethod: 'left',
+  integA: -3,
+  integB: 3,
+
+  // Mouse
+  mouseX: 0,
+  mouseY: 0,
+  panning: false,
+  lastPanX: 0,
+  lastPanY: 0,
+
+  // Animation
+  drawProgress: 1,
+  animationT: 0,
+
+  // FPS
+  fps: 60,
+  lastFrameTime: 0,
+  frameCount: 0,
+  fpsTimer: 0,
+
+  // History
+  history: [],
+
+  // Color picker
+  currentColor: COLORS[0],
+  colorPickerTarget: null,
+};
+
+/* ============================================================
+   DOM REFERENCES
+   ============================================================ */
+const cvs = document.getElementById('graph-canvas');
+const ctx = cvs.getContext('2d');
+const bgCvs = document.getElementById('bg-canvas');
+const bgCtx = bgCvs.getContext('2d');
+
+/* ============================================================
+   CANVAS RESIZE
+   ============================================================ */
+function resizeCanvas() {
+  const area = document.getElementById('canvas-area');
+  const tb = area.querySelector('.canvas-toolbar');
+  const w = area.clientWidth;
+  const h = area.clientHeight - tb.clientHeight;
+  cvs.width = w;
+  cvs.height = h;
+  bgCvs.width = window.innerWidth;
+  bgCvs.height = window.innerHeight;
+}
+
+window.addEventListener('resize', () => { resizeCanvas(); });
+resizeCanvas();
+
+/* ============================================================
+   COORDINATE CONVERSION
+   ============================================================ */
+function worldToScreen(wx, wy) {
+  return {
+    x: cvs.width / 2 + (wx - state.originX) * state.scale,
+    y: cvs.height / 2 - (wy - state.originY) * state.scale
+  };
+}
+
+function screenToWorld(sx, sy) {
+  return {
+    x: state.originX + (sx - cvs.width / 2) / state.scale,
+    y: state.originY - (sy - cvs.height / 2) / state.scale
+  };
+}
+
+/* ============================================================
+   GRAPH RENDERER
+   ============================================================ */
+function drawGrid() {
+  const W = cvs.width, H = cvs.height;
+  const minW = screenToWorld(0, 0);
+  const maxW = screenToWorld(W, H);
+  const unitStep = getGridStep(state.scale);
+
+  ctx.save();
+
+  if (state.showGrid) {
+    // Minor grid
+    ctx.strokeStyle = 'rgba(0,245,255,0.04)';
+    ctx.lineWidth = 0.5;
+    for (let x = Math.floor(minW.x / unitStep) * unitStep; x <= maxW.x; x += unitStep) {
+      const sx = worldToScreen(x, 0).x;
+      ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, H); ctx.stroke();
+    }
+    for (let y = Math.floor(maxW.y / unitStep) * unitStep; y <= minW.y; y += unitStep) {
+      const sy = worldToScreen(0, y).y;
+      ctx.beginPath(); ctx.moveTo(0, sy); ctx.lineTo(W, sy); ctx.stroke();
+    }
+    // Major grid
+    const majorStep = unitStep * 5;
+    ctx.strokeStyle = 'rgba(0,245,255,0.09)';
+    ctx.lineWidth = 0.8;
+    for (let x = Math.floor(minW.x / majorStep) * majorStep; x <= maxW.x; x += majorStep) {
+      const sx = worldToScreen(x, 0).x;
+      ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, H); ctx.stroke();
+    }
+    for (let y = Math.floor(maxW.y / majorStep) * majorStep; y <= minW.y; y += majorStep) {
+      const sy = worldToScreen(0, y).y;
+      ctx.beginPath(); ctx.moveTo(0, sy); ctx.lineTo(W, sy); ctx.stroke();
+    }
+  }
+
+  if (state.showAxes) {
+    // X axis
+    const axisY = worldToScreen(0, 0).y;
+    ctx.strokeStyle = 'rgba(0,245,255,0.35)';
+    ctx.lineWidth = 1.5;
+    if (axisY >= 0 && axisY <= H) {
+      ctx.beginPath(); ctx.moveTo(0, axisY); ctx.lineTo(W, axisY); ctx.stroke();
+    }
+    // Y axis
+    const axisX = worldToScreen(0, 0).x;
+    if (axisX >= 0 && axisX <= W) {
+      ctx.beginPath(); ctx.moveTo(axisX, 0); ctx.lineTo(axisX, H); ctx.stroke();
+    }
+
+    // Axis labels
+    ctx.fillStyle = 'rgba(0,245,255,0.6)';
+    ctx.font = '11px JetBrains Mono, monospace';
+    ctx.textAlign = 'center';
+    for (let x = Math.floor(minW.x / unitStep) * unitStep; x <= maxW.x; x += unitStep) {
+      if (Math.abs(x) < unitStep * 0.1) continue;
+      const sx = worldToScreen(x, 0).x;
+      const sy = Math.min(Math.max(axisY, 14), H - 5);
+      const label = Number.isInteger(x) ? x.toString() : x.toFixed(1);
+      ctx.fillText(label, sx, sy + 14);
+      // tick
+      ctx.strokeStyle = 'rgba(0,245,255,0.3)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(sx, Math.min(Math.max(axisY - 4, 0), H));
+      ctx.lineTo(sx, Math.min(Math.max(axisY + 4, 0), H));
+      ctx.stroke();
+    }
+    ctx.textAlign = 'right';
+    for (let y = Math.floor(maxW.y / unitStep) * unitStep; y <= minW.y; y += unitStep) {
+      if (Math.abs(y) < unitStep * 0.1) continue;
+      const sy = worldToScreen(0, y).y;
+      const sx = Math.min(Math.max(axisX, 6), W - 6);
+      const label = Number.isInteger(y) ? y.toString() : y.toFixed(1);
+      ctx.fillText(label, sx - 6, sy + 4);
+    }
+
+    // Axis arrows
+    ctx.fillStyle = 'rgba(0,245,255,0.5)';
+    // X arrow right
+    if (axisY >= 0 && axisY <= H) {
+      ctx.beginPath();
+      ctx.moveTo(W - 2, axisY);
+      ctx.lineTo(W - 10, axisY - 5);
+      ctx.lineTo(W - 10, axisY + 5);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(0,245,255,0.5)';
+      ctx.font = 'italic 13px serif';
+      ctx.fillText('x', W - 14, axisY - 8);
+    }
+    // Y arrow up
+    if (axisX >= 0 && axisX <= W) {
+      ctx.beginPath();
+      ctx.moveTo(axisX, 2);
+      ctx.lineTo(axisX - 5, 12);
+      ctx.lineTo(axisX + 5, 12);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(0,245,255,0.5)';
+      ctx.font = 'italic 13px serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('y', axisX + 8, 14);
+    }
+  }
+
+  ctx.restore();
+}
+
+function getGridStep(scale) {
+  const minPixPerLabel = 50;
+  const rawStep = minPixPerLabel / scale;
+  const pow = Math.pow(10, Math.floor(Math.log10(rawStep)));
+  for (const mult of [1, 2, 5, 10]) {
+    if (pow * mult >= rawStep) return pow * mult;
+  }
+  return pow * 10;
+}
+
+/* ---- Draw a single equation ---- */
+function drawEquation(eq, progress) {
+  if (!eq.fn || !eq.visible) return;
+  const W = cvs.width;
+  const pts = Math.floor(W * progress);
+  if (pts < 2) return;
+
+  const xMin = screenToWorld(0, 0).x;
+  const xMax = screenToWorld(W, 0).x;
+  const xRange = xMax - xMin;
+  const step = xRange / W;
+
+  const color = eq.color;
+
+  ctx.save();
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 12;
+  ctx.strokeStyle = color;
+
+  // Draw glow layer (thicker, more transparent)
+  ctx.lineWidth = 6;
+  ctx.globalAlpha = 0.18;
+  tracePath(eq.fn, xMin, pts, step, W, progress);
+  ctx.stroke();
+
+  // Draw main line
+  ctx.lineWidth = 2.2;
+  ctx.globalAlpha = 1;
+  tracePath(eq.fn, xMin, pts, step, W, progress);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function tracePath(fn, xMin, pts, step, W, progress) {
+  const scope = { ...state.params };
+  let started = false;
+  const limit = pts;
+  const totalW = cvs.width;
+  const xStart = xMin;
+  ctx.beginPath();
+  for (let i = 0; i <= limit; i++) {
+    const x = xStart + (i / totalW) * (screenToWorld(totalW, 0).x - xStart);
+    scope.x = x;
+    const y = fn(scope);
+    const sp = worldToScreen(x, y);
+    if (isNaN(y) || !isFinite(y) || sp.y < -2000 || sp.y > cvs.height + 2000) {
+      started = false; continue;
+    }
+    if (!started) { ctx.moveTo(sp.x, sp.y); started = true; }
+    else ctx.lineTo(sp.x, sp.y);
+  }
+}
+
+/* ---- Derivative ---- */
+function drawDerivative() {
+  if (!state.derivEnabled) return;
+  const eq = state.equations.find(e => e.visible);
+  if (!eq || !eq.fn) return;
+
+  const x = state.derivT;
+  const h = 0.0001;
+  const scope = { ...state.params };
+  scope.x = x + h;
+  const y1 = eq.fn(scope);
+  scope.x = x - h;
+  const y2 = eq.fn(scope);
+  const slope = (y1 - y2) / (2 * h);
+  scope.x = x;
+  const y0 = eq.fn(scope);
+
+  if (isNaN(y0) || isNaN(slope)) return;
+
+  const sp = worldToScreen(x, y0);
+  const tangentLen = 2.5;
+  const tx1 = worldToScreen(x - tangentLen, y0 - slope * tangentLen);
+  const tx2 = worldToScreen(x + tangentLen, y0 + slope * tangentLen);
+
+  ctx.save();
+
+  // Tangent line
+  ctx.strokeStyle = '#ffcc00';
+  ctx.lineWidth = 1.8;
+  ctx.shadowColor = '#ffcc00';
+  ctx.shadowBlur = 10;
+  ctx.setLineDash([6, 4]);
+  ctx.beginPath();
+  ctx.moveTo(tx1.x, tx1.y);
+  ctx.lineTo(tx2.x, tx2.y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Point glow
+  ctx.shadowBlur = 20;
+  ctx.shadowColor = '#00f5ff';
+  ctx.fillStyle = '#00f5ff';
+  ctx.beginPath();
+  ctx.arc(sp.x, sp.y, 6, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Inner point
+  ctx.shadowBlur = 5;
+  ctx.fillStyle = 'white';
+  ctx.beginPath();
+  ctx.arc(sp.x, sp.y, 3, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+
+  // Update badge
+  document.getElementById('deriv-val-badge').textContent = `f'(${x.toFixed(2)}) = ${slope.toFixed(3)}`;
+}
+
+/* ---- Integration / Riemann ---- */
+function drawIntegration() {
+  if (!state.integEnabled) return;
+  const eq = state.equations.find(e => e.visible);
+  if (!eq || !eq.fn) return;
+
+  const n = state.riemannN;
+  const a = state.integA;
+  const b = state.integB;
+  const dx = (b - a) / n;
+  const scope = { ...state.params };
+
+  let totalArea = 0;
+
+  ctx.save();
+  ctx.globalAlpha = 0.35;
+
+  for (let i = 0; i < n; i++) {
+    let xi;
+    if (state.riemannMethod === 'left') xi = a + i * dx;
+    else if (state.riemannMethod === 'mid') xi = a + (i + 0.5) * dx;
+    else xi = a + i * dx; // trap uses left for rect draw
+
+    scope.x = xi;
+    const yi = eq.fn(scope);
+    if (isNaN(yi)) continue;
+
+    const sp1 = worldToScreen(a + i * dx, 0);
+    const sp2 = worldToScreen(a + (i + 1) * dx, yi);
+
+    const rectX = Math.min(sp1.x, sp2.x);
+    const rectW = Math.abs(sp2.x - sp1.x);
+    const baseY = worldToScreen(0, 0).y;
+    const topY = sp2.y;
+    const h = baseY - topY;
+
+    // Color based on sign
+    const hue = yi > 0 ? '#00f5ff' : '#ff2288';
+    ctx.fillStyle = hue;
+    ctx.strokeStyle = hue.replace('ff', 'ff');
+    ctx.lineWidth = 0.5;
+
+    if (state.riemannMethod === 'trap' && i < n - 1) {
+      scope.x = a + (i + 1) * dx;
+      const yi2 = eq.fn(scope);
+      if (!isNaN(yi2)) {
+        const sp3 = worldToScreen(a + (i + 1) * dx, yi2);
+        ctx.beginPath();
+        ctx.moveTo(sp1.x, baseY);
+        ctx.lineTo(sp2.x, topY);
+        ctx.lineTo(sp3.x, sp3.y);
+        ctx.lineTo(worldToScreen(a + (i + 1) * dx, 0).x, baseY);
+        ctx.closePath();
+        ctx.fill();
+        totalArea += 0.5 * (yi + yi2) * Math.abs(dx);
+      }
+    } else {
+      ctx.fillRect(rectX, topY, rectW, h);
+      ctx.strokeRect(rectX, topY, rectW, h);
+      totalArea += yi * dx;
+    }
+  }
+
+  ctx.restore();
+
+  // Boundary lines
+  ctx.save();
+  ctx.strokeStyle = 'rgba(0,245,255,0.5)';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([5, 3]);
+  const saX = worldToScreen(a, 0).x;
+  const sbX = worldToScreen(b, 0).x;
+  ctx.beginPath(); ctx.moveTo(saX, 0); ctx.lineTo(saX, cvs.height); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(sbX, 0); ctx.lineTo(sbX, cvs.height); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  document.getElementById('integ-val-badge').textContent = `∫ ≈ ${totalArea.toFixed(4)}`;
+}
+
+/* ---- Main render loop ---- */
+let lastTimestamp = 0;
+function render(ts) {
+  const dt = ts - lastTimestamp;
+  lastTimestamp = ts;
+
+  // FPS
+  state.frameCount++;
+  state.fpsTimer += dt;
+  if (state.fpsTimer >= 500) {
+    state.fps = Math.round(state.frameCount / (state.fpsTimer / 1000));
+    state.frameCount = 0;
+    state.fpsTimer = 0;
+    document.getElementById('count-fps').textContent = state.fps;
+    document.getElementById('stat-fps').textContent = state.fps;
+  }
+
+  // Smooth zoom
+  const zoomLerp = 0.12;
+  if (Math.abs(state.scale - state.targetScale) > 0.1) {
+    state.scale += (state.targetScale - state.scale) * zoomLerp;
+  }
+
+  // Derivative animation
+  if (state.derivEnabled && state.derivPlaying) {
+    const xMin = screenToWorld(0, 0).x;
+    const xMax = screenToWorld(cvs.width, 0).x;
+    state.derivT += state.derivSpeed * 0.025 * (dt / 16.67);
+    if (state.derivT > xMax) state.derivT = xMin;
+  }
+
+  // Draw progress (animation)
+  if (state.animate && state.drawProgress < 1) {
+    state.drawProgress = Math.min(1, state.drawProgress + 0.04);
+  } else if (!state.animate) {
+    state.drawProgress = 1;
+  }
+
+  // Clear
+  ctx.clearRect(0, 0, cvs.width, cvs.height);
+
+  // Draw grid & axes
+  drawGrid();
+
+  // Draw integration
+  drawIntegration();
+
+  // Draw equations
+  for (const eq of state.equations) {
+    if (eq.visible) drawEquation(eq, state.drawProgress);
+  }
+
+  // Draw derivative on top
+  drawDerivative();
+
+  // Update zoom display
+  const zoomVal = (state.scale / 60).toFixed(1);
+  document.getElementById('zoom-display').textContent = `${Math.round(state.scale / 60 * 100)}%`;
+  document.getElementById('badge-zoom').textContent = `${zoomVal}×`;
+  document.getElementById('stat-zoom').textContent = `${zoomVal}×`;
+
+  // Update point count
+  document.getElementById('stat-points').textContent = cvs.width.toString();
+
+  requestAnimationFrame(render);
+}
+
+/* ============================================================
+   BACKGROUND PARTICLES
+   ============================================================ */
+const particles = [];
+const mathSymbols = ['∫', '∂', 'Σ', '∇', 'π', 'φ', 'λ', 'Δ', '∞', 'α', 'β', '√', '∈', '∀', '∃', '≡'];
+
+function initParticles() {
+  for (let i = 0; i < 60; i++) {
+    particles.push({
+      x: Math.random() * window.innerWidth,
+      y: Math.random() * window.innerHeight,
+      vx: (Math.random() - 0.5) * 0.3,
+      vy: (Math.random() - 0.5) * 0.3,
+      alpha: Math.random() * 0.3 + 0.05,
+      size: Math.random() * 14 + 8,
+      sym: mathSymbols[Math.floor(Math.random() * mathSymbols.length)],
+      hue: Math.random() > 0.5 ? '#00f5ff' : '#8833ff',
+    });
+  }
+}
+
+function renderBg() {
+  bgCtx.clearRect(0, 0, bgCvs.width, bgCvs.height);
+
+  // Deep gradient background
+  const grd = bgCtx.createRadialGradient(
+    bgCvs.width * 0.3, bgCvs.height * 0.2, 0,
+    bgCvs.width * 0.5, bgCvs.height * 0.5, bgCvs.width * 0.9
+  );
+  grd.addColorStop(0, 'rgba(0,10,30,1)');
+  grd.addColorStop(0.5, 'rgba(2,5,15,1)');
+  grd.addColorStop(1, 'rgba(0,2,8,1)');
+  bgCtx.fillStyle = grd;
+  bgCtx.fillRect(0, 0, bgCvs.width, bgCvs.height);
+
+  // Floating symbols
+  bgCtx.font = 'bold 16px Orbitron, monospace';
+  bgCtx.textAlign = 'center';
+  for (const p of particles) {
+    p.x += p.vx;
+    p.y += p.vy;
+    if (p.x < -20) p.x = bgCvs.width + 20;
+    if (p.x > bgCvs.width + 20) p.x = -20;
+    if (p.y < -20) p.y = bgCvs.height + 20;
+    if (p.y > bgCvs.height + 20) p.y = -20;
+
+    bgCtx.globalAlpha = p.alpha;
+    bgCtx.fillStyle = p.hue;
+    bgCtx.font = `${p.size}px Orbitron, monospace`;
+    bgCtx.fillText(p.sym, p.x, p.y);
+  }
+  bgCtx.globalAlpha = 1;
+
+  requestAnimationFrame(renderBg);
+}
+
+/* ============================================================
+   EQUATION MANAGEMENT
+   ============================================================ */
+function addEquation(text, color) {
+  if (!text.trim()) return;
+  const col = color || state.currentColor;
+
+  // Substitute parameter variables
+  const fn = MathParser.compile(text);
+
+  const eq = {
+    id: state.nextId++,
+    text: text.trim(),
+    fn,
+    color: col,
+    visible: true,
+  };
+
+  state.equations.push(eq);
+  state.activeEqId = eq.id;
+  state.drawProgress = 0;
+
+  // History
+  const ts = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  state.history.unshift({ text: text.trim(), ts });
+  if (state.history.length > 20) state.history.pop();
+
+  updateEquationList();
+  updateHistoryList();
+  analyzeFunction(eq);
+  updateStats();
+  showToast(`Plotted: ${text.trim()}`);
+
+  // Cycle color
+  const idx = COLORS.indexOf(state.currentColor);
+  state.currentColor = COLORS[(idx + 1) % COLORS.length];
+  document.getElementById('active-color-dot').style.background = state.currentColor;
+}
+
+function updateEquationList() {
+  const ul = document.getElementById('eq-list');
+  ul.innerHTML = '';
+  for (const eq of state.equations) {
+    const li = document.createElement('li');
+    li.className = 'eq-item' + (eq.id === state.activeEqId ? ' active' : '');
+    li.innerHTML = `
+      <div class="eq-item-color" style="background:${eq.color};box-shadow:0 0 6px ${eq.color}"></div>
+      <div class="eq-item-text" title="${eq.text}">${eq.text}</div>
+      <button class="eq-item-del" data-id="${eq.id}" title="Remove">✕</button>
+    `;
+    li.addEventListener('click', (e) => {
+      if (e.target.classList.contains('eq-item-del')) {
+        removeEquation(parseInt(e.target.dataset.id));
+      } else {
+        state.activeEqId = eq.id;
+        analyzeFunction(eq);
+        updateEquationList();
+      }
+    });
+    ul.appendChild(li);
+  }
+  document.getElementById('count-eq').textContent = state.equations.length;
+  document.getElementById('stat-eqs').textContent = state.equations.length;
+}
+
+function removeEquation(id) {
+  state.equations = state.equations.filter(e => e.id !== id);
+  if (state.activeEqId === id) {
+    state.activeEqId = state.equations[0]?.id || null;
+  }
+  updateEquationList();
+  updateStats();
+  showToast('Equation removed');
+}
+
+/* ============================================================
+   AI FUNCTION ANALYZER
+   ============================================================ */
+const FUNCTION_DB = {
+  'sin': { type: 'Trigonometric', domain: 'ℝ (all reals)', range: '[-1, 1]', symmetry: 'Odd (origin symmetry)', props: 'Periodic (T = 2π), bounded, oscillatory', behavior: 'Oscillates between -1 and 1. Zero crossings at multiples of π.' },
+  'cos': { type: 'Trigonometric', domain: 'ℝ (all reals)', range: '[-1, 1]', symmetry: 'Even (y-axis symmetry)', props: 'Periodic (T = 2π), bounded, cosine starts at maximum', behavior: 'Oscillates between -1 and 1. Max at x=0, 2π, min at x=π.' },
+  'tan': { type: 'Trigonometric', domain: 'ℝ except π/2 + nπ', range: 'ℝ (all reals)', symmetry: 'Odd (origin symmetry)', props: 'Periodic (T = π), vertical asymptotes', behavior: 'Discontinuous at x = π/2 ± nπ. Increases on each period.' },
+  'x^2': { type: 'Polynomial (Quadratic)', domain: 'ℝ (all reals)', range: '[0, ∞)', symmetry: 'Even (y-axis symmetry)', props: 'Minimum at x=0, vertex at origin, parabola opens upward', behavior: 'Grows without bound as |x| → ∞. U-shaped parabola.' },
+  'x^3': { type: 'Polynomial (Cubic)', domain: 'ℝ (all reals)', range: 'ℝ (all reals)', symmetry: 'Odd (origin symmetry)', props: 'Inflection at x=0, monotonically increasing', behavior: 'Rises from -∞ to +∞. S-shaped curve through origin.' },
+  'sqrt': { type: 'Radical / Power', domain: '[0, ∞)', range: '[0, ∞)', symmetry: 'None', props: 'Increasing, concave down, f(0)=0', behavior: 'Grows slowly (sub-linear). Undefined for negative inputs.' },
+  'log': { type: 'Logarithmic', domain: '(0, ∞)', range: 'ℝ (all reals)', symmetry: 'None', props: 'Increasing, concave down, crosses x-axis at x=1', behavior: 'Grows without bound but very slowly. Vertical asymptote at x=0.' },
+  'exp': { type: 'Exponential', domain: 'ℝ (all reals)', range: '(0, ∞)', symmetry: 'None', props: 'Always positive, rapidly increasing, f(0)=1', behavior: 'Grows extremely fast for large x. Approaches 0 as x→-∞.' },
+  'abs': { type: 'Piecewise / Absolute Value', domain: 'ℝ (all reals)', range: '[0, ∞)', symmetry: 'Even (y-axis symmetry)', props: 'V-shaped, minimum at x=0, not differentiable at x=0', behavior: 'Returns magnitude. Slope is -1 for x<0, +1 for x>0.' },
+};
+
+function analyzeFunction(eq) {
+  if (!eq) return;
+  const txt = eq.text.toLowerCase();
+
+  let info = null;
+  for (const [key, val] of Object.entries(FUNCTION_DB)) {
+    if (txt.includes(key)) { info = val; break; }
+  }
+
+  // Generic polynomial detection
+  if (!info) {
+    if (/x\^(\d+)/.test(txt)) {
+      const deg = parseInt(txt.match(/x\^(\d+)/)[1]);
+      info = {
+        type: `Polynomial (Degree ${deg})`,
+        domain: 'ℝ (all reals)',
+        range: deg % 2 === 0 ? '[0, ∞) or bounded below' : 'ℝ (all reals)',
+        symmetry: deg % 2 === 0 ? 'Even' : 'Odd (if no constant terms)',
+        props: `Degree ${deg} polynomial. ${deg % 2 === 0 ? 'Opens upward/downward.' : 'Range is all reals.'}`,
+        behavior: deg % 2 === 0 ? `Both ends go to ${deg > 0 ? '+' : ''}∞ or -∞` : 'Ends go in opposite directions.',
+      };
+    } else {
+      info = {
+        type: 'Custom Function',
+        domain: 'Depends on expression',
+        range: 'Depends on expression',
+        symmetry: 'Unknown — check graphically',
+        props: 'Analyze the expression for critical points, zeros, and asymptotes.',
+        behavior: 'Graph reveals behavior. Look for patterns in the curve.',
+      };
+    }
+  }
+
+  document.getElementById('ai-type').textContent = info.type;
+  document.getElementById('ai-domain').textContent = info.domain;
+  document.getElementById('ai-range').textContent = info.range;
+  document.getElementById('ai-symmetry').textContent = info.symmetry;
+  document.getElementById('ai-props').textContent = info.props;
+  document.getElementById('ai-behavior').textContent = info.behavior;
+}
+
+/* ============================================================
+   HISTORY
+   ============================================================ */
+function updateHistoryList() {
+  const list = document.getElementById('history-list');
+  list.innerHTML = '';
+  for (const h of state.history) {
+    const div = document.createElement('div');
+    div.className = 'history-item';
+    div.innerHTML = `<span>⟩ ${h.text}</span><span class="history-item-time">${h.ts}</span>`;
+    div.addEventListener('click', () => {
+      document.getElementById('eq-input').value = h.text;
+    });
+    list.appendChild(div);
+  }
+}
+
+/* ============================================================
+   QUICK EXAMPLES
+   ============================================================ */
+const EXAMPLES = [
+  { label: 'y = sin(x)', expr: 'y = sin(x)' },
+  { label: 'y = cos(x)', expr: 'y = cos(x)' },
+  { label: 'y = x²', expr: 'y = x^2' },
+  { label: 'y = x³', expr: 'y = x^3' },
+  { label: 'y = tan(x)', expr: 'y = tan(x)' },
+  { label: 'y = √x', expr: 'y = sqrt(x)' },
+  { label: 'y = ln(x)', expr: 'y = log(x)' },
+  { label: 'y = |x|', expr: 'y = abs(x)' },
+  { label: 'y = eˣ', expr: 'y = exp(x)' },
+  { label: 'y = 1/x', expr: 'y = 1/x' },
+  { label: 'y = a·sin(bx+c)', expr: 'y = a*sin(b*x+c)' },
+  { label: 'y = x⁴-4x²', expr: 'y = x^4 - 4*x^2' },
+];
+
+function initQuickExamples() {
+  const grid = document.getElementById('quick-grid');
+  for (const ex of EXAMPLES) {
+    const btn = document.createElement('button');
+    btn.className = 'quick-btn';
+    btn.textContent = ex.label;
+    btn.addEventListener('click', () => {
+      document.getElementById('eq-input').value = ex.expr;
+      addEquation(ex.expr);
+    });
+    grid.appendChild(btn);
+  }
+}
+
+/* ============================================================
+   STATS
+   ============================================================ */
+function updateStats() {
+  document.getElementById('stat-eqs').textContent = state.equations.length;
+  document.getElementById('count-eq').textContent = state.equations.length;
+}
+
+/* ============================================================
+   COLOR PICKER
+   ============================================================ */
+function initColorPicker() {
+  const picker = document.getElementById('color-picker');
+  for (const c of COLORS) {
+    const sw = document.createElement('div');
+    sw.className = 'cp-swatch';
+    sw.style.background = c;
+    sw.style.boxShadow = `0 0 8px ${c}`;
+    sw.addEventListener('click', () => {
+      state.currentColor = c;
+      document.getElementById('active-color-dot').style.background = c;
+      picker.classList.remove('open');
+    });
+    picker.appendChild(sw);
+  }
+
+  document.getElementById('active-color-dot').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const rect = e.target.getBoundingClientRect();
+    picker.style.top = (rect.bottom + 6) + 'px';
+    picker.style.left = rect.left + 'px';
+    picker.classList.toggle('open');
+  });
+
+  document.addEventListener('click', () => { picker.classList.remove('open'); });
+}
+
+/* ============================================================
+   CANVAS INTERACTIONS
+   ============================================================ */
+// Mouse pan
+cvs.addEventListener('mousedown', (e) => {
+  if (e.button === 0) {
+    state.panning = true;
+    state.lastPanX = e.clientX;
+    state.lastPanY = e.clientY;
+    cvs.style.cursor = 'grabbing';
+  }
+});
+
+document.addEventListener('mouseup', () => {
+  state.panning = false;
+  cvs.style.cursor = 'crosshair';
+});
+
+document.addEventListener('mousemove', (e) => {
+  if (state.panning) {
+    const dx = e.clientX - state.lastPanX;
+    const dy = e.clientY - state.lastPanY;
+    state.originX -= dx / state.scale;
+    state.originY += dy / state.scale;
+    state.lastPanX = e.clientX;
+    state.lastPanY = e.clientY;
+  }
+});
+
+// Mouse hover coordinate display
+cvs.addEventListener('mousemove', (e) => {
+  const rect = cvs.getBoundingClientRect();
+  const sx = e.clientX - rect.left;
+  const sy = e.clientY - rect.top;
+  const wp = screenToWorld(sx, sy);
+  const disp = document.getElementById('coord-display');
+  disp.classList.add('visible');
+  disp.textContent = `x: ${wp.x.toFixed(3)}   y: ${wp.y.toFixed(3)}`;
+  state.mouseX = sx; state.mouseY = sy;
+});
+
+cvs.addEventListener('mouseleave', () => {
+  document.getElementById('coord-display').classList.remove('visible');
+});
+
+// Scroll zoom
+cvs.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const factor = e.deltaY > 0 ? 0.88 : 1.14;
+  const newScale = Math.max(5, Math.min(500, state.targetScale * factor));
+
+  // Zoom toward mouse position
+  const rect = cvs.getBoundingClientRect();
+  const sx = e.clientX - rect.left;
+  const sy = e.clientY - rect.top;
+  const wp = screenToWorld(sx, sy);
+
+  state.targetScale = newScale;
+
+  // Adjust origin to zoom toward mouse
+  const after = screenToWorld(sx, sy);
+  state.originX += wp.x - after.x;
+  state.originY += wp.y - after.y;
+}, { passive: false });
+
+// Touch support
+let lastTouchDist = null;
+let touchStartX = 0, touchStartY = 0;
+
+cvs.addEventListener('touchstart', (e) => {
+  if (e.touches.length === 1) {
+    state.panning = true;
+    state.lastPanX = e.touches[0].clientX;
+    state.lastPanY = e.touches[0].clientY;
+  } else if (e.touches.length === 2) {
+    lastTouchDist = Math.hypot(
+      e.touches[0].clientX - e.touches[1].clientX,
+      e.touches[0].clientY - e.touches[1].clientY
+    );
+  }
+});
+
+cvs.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  if (e.touches.length === 1 && state.panning) {
+    const dx = e.touches[0].clientX - state.lastPanX;
+    const dy = e.touches[0].clientY - state.lastPanY;
+    state.originX -= dx / state.scale;
+    state.originY += dy / state.scale;
+    state.lastPanX = e.touches[0].clientX;
+    state.lastPanY = e.touches[0].clientY;
+  } else if (e.touches.length === 2) {
+    const dist = Math.hypot(
+      e.touches[0].clientX - e.touches[1].clientX,
+      e.touches[0].clientY - e.touches[1].clientY
+    );
+    if (lastTouchDist) {
+      const factor = dist / lastTouchDist;
+      state.targetScale = Math.max(5, Math.min(500, state.targetScale * factor));
+    }
+    lastTouchDist = dist;
+  }
+}, { passive: false });
+
+cvs.addEventListener('touchend', () => {
+  state.panning = false;
+  lastTouchDist = null;
+});
+
+/* ============================================================
+   TOOLBAR BUTTONS
+   ============================================================ */
+document.getElementById('btn-zoom-in').addEventListener('click', () => {
+  state.targetScale = Math.min(500, state.targetScale * 1.3);
+});
+
+document.getElementById('btn-zoom-out').addEventListener('click', () => {
+  state.targetScale = Math.max(5, state.targetScale / 1.3);
+});
+
+document.getElementById('btn-grid-toggle').addEventListener('click', function() {
+  state.showGrid = !state.showGrid;
+  this.classList.toggle('active', state.showGrid);
+});
+
+document.getElementById('btn-axes-toggle').addEventListener('click', function() {
+  state.showAxes = !state.showAxes;
+  this.classList.toggle('active', state.showAxes);
+});
+
+document.getElementById('btn-labels-toggle').addEventListener('click', function() {
+  state.showLabels = !state.showLabels;
+  this.classList.toggle('active', state.showLabels);
+});
+
+document.getElementById('btn-animate-toggle').addEventListener('click', function() {
+  state.animate = !state.animate;
+  this.classList.toggle('active', state.animate);
+  this.textContent = state.animate ? '▶ Animate' : '⏸ Animate';
+});
+
+document.getElementById('btn-reset').addEventListener('click', () => {
+  state.originX = 0;
+  state.originY = 0;
+  state.targetScale = 60;
+  showToast('Camera reset');
+});
+
+document.getElementById('btn-reset-cam').addEventListener('click', () => {
+  state.originX = 0;
+  state.originY = 0;
+  state.targetScale = 60;
+  showToast('Camera reset');
+});
+
+/* ============================================================
+   HEADER BUTTONS
+   ============================================================ */
+document.getElementById('btn-screenshot').addEventListener('click', () => {
+  const link = document.createElement('a');
+  link.download = 'mathvision-graph.png';
+  link.href = cvs.toDataURL();
+  link.click();
+  showToast('Screenshot saved!');
+});
+
+document.getElementById('btn-fullscreen').addEventListener('click', () => {
+  document.body.classList.toggle('fullscreen-mode');
+  setTimeout(resizeCanvas, 50);
+  showToast(document.body.classList.contains('fullscreen-mode') ? 'Fullscreen On' : 'Fullscreen Off');
+});
+
+document.getElementById('btn-theme').addEventListener('click', function() {
+  document.body.classList.toggle('light-mode');
+  this.textContent = document.body.classList.contains('light-mode') ? '🌙' : '☀️';
+  showToast(document.body.classList.contains('light-mode') ? 'Light Mode' : 'Dark Mode');
+});
+
+/* ============================================================
+   ADD EQUATION BUTTON
+   ============================================================ */
+document.getElementById('btn-add-eq').addEventListener('click', () => {
+  const input = document.getElementById('eq-input');
+  if (input.value.trim()) {
+    addEquation(input.value.trim());
+    input.value = '';
+  }
+});
+
+document.getElementById('eq-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    const input = document.getElementById('eq-input');
+    if (input.value.trim()) {
+      addEquation(input.value.trim());
+      input.value = '';
+    }
+  }
+});
+
+/* ============================================================
+   PARAMETER SLIDERS
+   ============================================================ */
+['a', 'b', 'c'].forEach(p => {
+  const slider = document.getElementById(`slider-${p}`);
+  const label = document.getElementById(`val-${p}`);
+  slider.addEventListener('input', () => {
+    state.params[p] = parseFloat(slider.value);
+    label.textContent = parseFloat(slider.value).toFixed(2);
+    updateSliderGradient(slider);
+    // Recompile active equations using params
+    state.drawProgress = 0;
+  });
+});
+
+function updateSliderGradient(slider) {
+  const min = parseFloat(slider.min);
+  const max = parseFloat(slider.max);
+  const val = parseFloat(slider.value);
+  const pct = ((val - min) / (max - min)) * 100;
+  slider.style.background = `linear-gradient(to right, var(--cyan) 0%, var(--cyan) ${pct}%, rgba(0,245,255,0.15) ${pct}%)`;
+}
+
+// Init gradients
+document.querySelectorAll('input[type=range]').forEach(updateSliderGradient);
+
+/* ============================================================
+   DERIVATIVE CONTROLS
+   ============================================================ */
+document.getElementById('toggle-deriv').addEventListener('change', function() {
+  state.derivEnabled = this.checked;
+  if (state.derivEnabled) {
+    state.derivT = screenToWorld(cvs.width * 0.3, 0).x;
+    showToast('Derivative Explorer: ON');
+  }
+});
+
+let derivAnimPlaying = false;
+document.getElementById('btn-deriv-play').addEventListener('click', function() {
+  state.derivPlaying = !state.derivPlaying;
+  this.textContent = state.derivPlaying ? '⏸ Pause' : '▶ Play';
+  this.classList.toggle('active', state.derivPlaying);
+});
+
+document.getElementById('slider-deriv-speed').addEventListener('input', function() {
+  state.derivSpeed = parseFloat(this.value);
+  document.getElementById('val-deriv-speed').textContent = parseFloat(this.value).toFixed(1) + '×';
+  updateSliderGradient(this);
+});
+
+/* ============================================================
+   INTEGRATION CONTROLS
+   ============================================================ */
+document.getElementById('toggle-integ').addEventListener('change', function() {
+  state.integEnabled = this.checked;
+  if (state.integEnabled) showToast('Integration Explorer: ON');
+});
+
+document.getElementById('slider-n').addEventListener('input', function() {
+  state.riemannN = parseInt(this.value);
+  document.getElementById('val-n').textContent = this.value;
+  updateSliderGradient(this);
+});
+
+document.querySelectorAll('.riemann-type-btns .btn-sm').forEach(btn => {
+  btn.addEventListener('click', function() {
+    document.querySelectorAll('.riemann-type-btns .btn-sm').forEach(b => b.classList.remove('active'));
+    this.classList.add('active');
+    state.riemannMethod = this.dataset.method;
+  });
+});
+
+/* ============================================================
+   TOAST UTILITY
+   ============================================================ */
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+/* ============================================================
+   MOBILE NAV
+   ============================================================ */
+document.getElementById('mnav-graph').addEventListener('click', function() {
+  document.querySelectorAll('.mobile-nav-btn').forEach(b => b.classList.remove('active'));
+  this.classList.add('active');
+  document.getElementById('sidebar-left').style.display = 'none';
+  document.getElementById('sidebar-right').style.display = 'none';
+});
+
+document.getElementById('mnav-eq').addEventListener('click', function() {
+  document.querySelectorAll('.mobile-nav-btn').forEach(b => b.classList.remove('active'));
+  this.classList.add('active');
+  const sl = document.getElementById('sidebar-left');
+  sl.style.display = sl.style.display === 'flex' ? 'none' : 'flex';
+  document.getElementById('sidebar-right').style.display = 'none';
+});
+
+document.getElementById('mnav-ai').addEventListener('click', function() {
+  document.querySelectorAll('.mobile-nav-btn').forEach(b => b.classList.remove('active'));
+  this.classList.add('active');
+  const sr = document.getElementById('sidebar-right');
+  sr.style.display = sr.style.display === 'flex' ? 'none' : 'flex';
+  document.getElementById('sidebar-left').style.display = 'none';
+});
+
+/* ============================================================
+   INIT
+   ============================================================ */
+function init() {
+  initParticles();
+  initQuickExamples();
+  initColorPicker();
+  resizeCanvas();
+
+  // Default equations
+  addEquation('y = sin(x)');
+
+  // Start render loops
+  requestAnimationFrame(render);
+  requestAnimationFrame(renderBg);
+
+  showToast('MathVision AI Ready ⚡');
+}
+
+init();
+
+/* ============================================================
+   KEYBOARD SHORTCUTS
+   ============================================================ */
+document.addEventListener('keydown', (e) => {
+  if (document.activeElement.tagName === 'INPUT') return;
+  if (e.key === '+' || e.key === '=') state.targetScale = Math.min(500, state.targetScale * 1.2);
+  if (e.key === '-' || e.key === '_') state.targetScale = Math.max(5, state.targetScale / 1.2);
+  if (e.key === 'r' || e.key === 'R') { state.originX = 0; state.originY = 0; state.targetScale = 60; }
+  if (e.key === 'g' || e.key === 'G') {
+    state.showGrid = !state.showGrid;
+    document.getElementById('btn-grid-toggle').classList.toggle('active', state.showGrid);
+  }
+  if (e.key === 'Escape') document.body.classList.remove('fullscreen-mode');
+});
+</script>
+</body>
+</html>
